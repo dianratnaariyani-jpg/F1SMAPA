@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><title>F1 SMAPA – Mathematics Racing Challenge</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+*{box-sizing:border-box;margin:0;touch-action:manipulation;user-select:none}
+html,body{height:100%;background:#0a0a0c;color:#fff;font-family:system-ui,Segoe UI,Arial,sans-serif;overflow:hidden}
+canvas#g{position:fixed;inset:0;width:100%;height:100%}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:6px 10px;background:linear-gradient(#000d,#0000);font-size:13px;z-index:2;pointer-events:none}
+#hud b#sp{font-size:30px;color:#ff3b3b;font-style:italic}#hud small{opacity:.7;margin-left:3px}
+.bar{width:110px;height:9px;background:#333;border-radius:5px;overflow:hidden;display:inline-block;vertical-align:middle}.bar i{display:block;height:100%;width:0;background:#e10600}.bar.t i{background:#00c8ff}
+#btns{position:fixed;top:6px;right:8px;z-index:3;display:flex;gap:6px}
+#btns button{width:38px;height:38px;font-size:17px}
+#mini{position:fixed;right:8px;top:52px;width:110px;height:110px;z-index:2;background:#0008;border-radius:8px}
+#tc{display:none;position:fixed;bottom:10px;left:0;right:0;justify-content:space-between;padding:0 12px;z-index:3}
+#tc div{display:flex;gap:10px}#tc button{width:64px;height:64px;border-radius:50%;font-size:22px;opacity:.8}
+@media (pointer:coarse),(max-width:760px){#tc{display:flex}}
+button{background:#e10600;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-weight:700;font-size:15px;cursor:pointer;letter-spacing:.5px}
+button:hover{filter:brightness(1.2)}button.s{background:#2a2d36}button:disabled{opacity:.35;cursor:not-allowed}
+#ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000c;z-index:10;overflow:auto;padding:10px}
+.pn{background:linear-gradient(160deg,#1a1c23,#0e0f13);border:2px solid #e10600;border-radius:14px;padding:18px;max-width:640px;width:100%;max-height:96vh;overflow:auto;text-align:center}
+h1{font-size:34px;font-style:italic;letter-spacing:1px}h1 span{color:#e10600}h2{margin:6px 0;color:#ff5a4a}
+p,li{line-height:1.45;margin:6px 0}ul{text-align:left;padding-left:20px}
+input,select{background:#0c0d10;color:#fff;border:1px solid #555;border-radius:6px;padding:8px;font-size:15px;max-width:100%}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.card{border:2px solid #444;border-radius:10px;padding:8px;cursor:pointer;width:150px}.card.on{border-color:#e10600;background:#2a1010}.card.lock{opacity:.35;cursor:not-allowed}
+.road{height:46px;position:relative;overflow:hidden;margin:8px 0;background:repeating-linear-gradient(90deg,#333 0 40px,#3a3a3a 40px 80px);border-top:4px dashed #fff;border-bottom:4px dashed #e10600}
+.road i{position:absolute;top:8px;left:-80px;width:70px;height:28px;background:#e10600;border-radius:6px 20px 20px 6px;animation:dr 3s linear infinite}@keyframes dr{to{left:105%}}
+.ex{background:#102018;border-left:4px solid #2ecc71;padding:8px;text-align:left;margin:8px 0;border-radius:4px}.hn{background:#241d0c;border-left:4px solid #ffc107;padding:8px;text-align:left;margin:8px 0;border-radius:4px}
+.q{background:#15171c;padding:8px;border-radius:8px;text-align:left;margin:6px 0}.q label{display:block;margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid #333;padding:4px}
+#toast{position:fixed;top:30%;left:0;right:0;text-align:center;font-size:38px;font-weight:900;font-style:italic;text-shadow:0 0 12px #000;z-index:5;pointer-events:none;opacity:0;transition:opacity .3s}
+#big{font-size:90px;font-weight:900;color:#ff3b3b}
+</style></head><body>
+<canvas id="g"></canvas>
+<div id="hud" style="display:none">
+<div><b id="sp">0</b><small>km/jam</small></div><div>⏱ <span id="tm">00:00.0</span></div><div>⭐ <span id="pt">0</span></div>
+<div>LEVEL <span id="lv">1</span>/3</div><div>CP <span id="cp">0/3</span></div>
+<div>Progres <span class="bar"><i id="pg"></i></span> <span id="pp">0%</span></div><div>Turbo <span class="bar t"><i id="tb"></i></span></div></div>
+<canvas id="mini" width="110" height="110" style="display:none"></canvas>
+<div id="btns" style="display:none"><button class="s" id="bP" title="Pause (P)">⏸</button><button class="s" id="bR" title="Restart">↻</button><button class="s" id="bS" title="Suara">🔊</button></div>
+<div id="tc"><div><button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button></div><div><button data-k="Space" style="background:#00a6d6">⚡</button><button class="s" data-k="ArrowDown">■</button><button data-k="ArrowUp">▲</button></div></div>
+<div id="toast"></div><div id="ov"></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),cv=$('g'),cx=cv.getContext('2d'),mm=$('mini').getContext('2d');
+// ===== DATA =====
+const CARS=[{n:'Crimson Bolt',c:'#e10600'},{n:'Cyan Phantom',c:'#00b7ff'},{n:'Gold Arrow',c:'#ffd400'}];
+const LV=[
+{n:'SMAPA SPEED CIRCUIT',hw:74,p:[[0,0],[500,0],[1000,0],[1300,100],[1450,350],[1250,620],[800,680],[500,520],[200,560],[-150,420],[-210,170]]},
+{n:'MATHEMATICS CHALLENGE CIRCUIT',hw:64,p:[[0,0],[500,0],[1000,0],[1300,-150],[1400,-450],[1150,-600],[950,-440],[750,-600],[600,-900],[300,-950],[0,-760],[-250,-500],[-250,-200]]},
+{n:'GRAND FINAL SMAPA CIRCUIT',hw:58,p:[[0,0],[500,0],[900,0],[1250,-100],[1450,-350],[1300,-600],[1000,-550],[850,-300],[600,-250],[450,-500],[500,-800],[800,-950],[1200,-950],[1450,-1200],[1200,-1450],[700,-1400],[300,-1200],[-100,-1100],[-400,-800],[-350,-400],[-200,-150]]}];
+const OPT=['(−∞, 1) dan (3, ∞)','(1, 3)','(−∞, 3)','(1, ∞)'];
+const MS=[
+{t:'MISI 1 – SLOPE MASTER',skill:'Gradien garis singgung',q:'Papan tikungan menampilkan fungsi <b>f(x) = x² + 2x</b>. Tentukan <b>gradien garis singgung</b> kurva di titik <b>x = 3</b>.',
+ in:[{l:'Gradien m =',t:'n',a:8}],
+ h:['Konsep: gradien garis singgung di x = a adalah f′(a). Turunan xⁿ adalah n·xⁿ⁻¹.','Langkah awal: f′(x) = 2x + 2. Sekarang substitusikan x = 3.'],
+ e:'f′(x) = 2x + 2<br>f′(3) = 2(3) + 2 = 8<br>Jadi, gradien garis singgung adalah <b>8</b>.',ok:'EXCELLENT! Slope Master!',turbo:60,boost:4,
+ f:x=>x*x+2*x,r:[-1,5,-2,36],ex:(c,X,Y,st)=>{if(st.tan){c.strokeStyle='#ffd400';c.lineWidth=2;c.beginPath();c.moveTo(X(1),Y(8*(1-3)+15));c.lineTo(X(4.5),Y(8*(4.5-3)+15));c.stroke()}c.fillStyle='#ffd400';c.beginPath();c.arc(X(3),Y(15),5,0,7);c.fill()}},
+{t:'MISI 2 – UPHILL OR DOWNHILL',skill:'Fungsi naik dan turun',q:'Lintasan dimodelkan oleh <b>f(x) = x³ − 6x² + 9x + 2</b>. Tentukan interval fungsi <b>naik</b> dan <b>turun</b>. (Jawab kedua pilihan.)',
+ in:[{l:'Fungsi NAIK pada',t:'s',o:OPT,a:0},{l:'Fungsi TURUN pada',t:'s',o:OPT,a:1}],
+ h:['Konsep: f naik jika f′(x) > 0 dan turun jika f′(x) < 0. Cari titik stasioner dari f′(x) = 0.','Langkah awal: f′(x) = 3x² − 12x + 9 = 3(x − 1)(x − 3). Uji tanda f′ di x = 0, x = 2, dan x = 4.'],
+ e:'f′(x) = 3x² − 12x + 9 = 3(x − 1)(x − 3). Pembuat nol: x = 1 dan x = 3.<br>x = 0 → f′ = 9 &gt; 0 (naik); x = 2 → f′ = −3 &lt; 0 (turun); x = 4 → f′ = 9 &gt; 0 (naik).<br>Naik pada (−∞,1) dan (3,∞); turun pada (1,3).',ok:'PERFECT! You Understand the Track!',turbo:50,boost:4,assist:8,
+ f:x=>x**3-6*x*x+9*x+2,r:[-.5,4.5,-5,8],ex:(c,X,Y)=>{c.fillStyle='#ffd400';[[1,6],[3,2]].forEach(p=>{c.beginPath();c.arc(X(p[0]),Y(p[1]),5,0,7);c.fill()})}},
+{t:'MISI 3 – OPTIMUM CHAMPION',skill:'Nilai maksimum dan minimum',q:'Sebuah taman persegi panjang dipagari sepanjang <b>40 m</b> (keliling). Jika lebar = x m, panjang = (20 − x) m, maka luas <b>A(x) = x(20 − x)</b>, dengan domain <b>0 &lt; x &lt; 20</b>. Geser x di bawah grafik untuk melihat bentuk taman, lalu tentukan luas maksimum.',
+ in:[{l:'1) A′(x) =',t:'s',o:['20 − 2x','20 − x','x(20 − 2x)','2x − 20'],a:0},{l:'2) x pada titik stasioner =',t:'n',a:10},{l:'3) Luas maksimum (m²) =',t:'n',a:100}],
+ h:['Konsep: A(x) = 20x − x². Nilai optimum terjadi saat A′(x) = 0 (titik stasioner) di dalam domain.','Langkah awal: A′(x) = 20 − 2x. Selesaikan 20 − 2x = 0, lalu hitung A di x tersebut.'],
+ e:'A(x) = 20x − x² → A′(x) = 20 − 2x.<br>A′(x) = 0 → x = 10 (di dalam 0 &lt; x &lt; 20). Panjang = 20 − 10 = 10 m.<br>A″(x) = −2 &lt; 0 sehingga maksimum. A(10) = 10·10 = <b>100 m²</b>.',ok:'OPTIMUM CHAMPION! TURBO MAX!',turbo:100,boost:7,
+ f:x=>x*(20-x),r:[0,20,0,110],ex:(c,X,Y,st)=>{c.fillStyle='#ffd400';c.beginPath();c.arc(X(st.x),Y(st.x*(20-st.x)),5,0,7);c.fill()}}];
+// ===== STATE =====
+let st='menu',name='',carI=0,lvI=0,C=[],N=0,hw=70,off,tctx,tw,th,ox,oy,gates=[],K={},car,idx=0,pidx=0,maxIdx=0,turbo=0,boost=0,assist=0,offT=0,wasOff=false,cpDone=0,lvOff=0,lvTime=0;
+let score=0,err=0,time=0,maxV=0,comp=[null,null,null],mOK=0,done=0,paused=false,mute=false,levelsDone=0,last=0,mSt={},att=0;
+const MAX=520,fmt=t=>{const m=Math.floor(t/60);return String(m).padStart(2,'0')+':'+(t%60).toFixed(1).padStart(5,'0')};
+const sget=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},sset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const pen=n=>score=Math.max(0,score-n);
+// ===== UI HELPERS =====
+const ov=$('ov'),show=h=>{ov.innerHTML='<div class="pn">'+h+'</div>';ov.style.display='flex'},hide=()=>ov.style.display='none';
+function toast(m,c='#fff'){const t=$('toast');t.textContent=m;t.style.color=c;t.style.opacity=1;clearTimeout(t.h);t.h=setTimeout(()=>t.style.opacity=0,1400)}
+function ui(on){['hud','btns','mini'].forEach(i=>$(i).style.display=on?'':'none')}
+// ===== SOUND =====
+let AC,eng,gn;
+function snd(){if(AC){AC.resume&&AC.resume();return}try{AC=new(window.AudioContext||window.webkitAudioContext)();eng=AC.createOscillator();eng.type='sawtooth';gn=AC.createGain();gn.gain.value=0;eng.connect(gn);gn.connect(AC.destination);eng.start()}catch(e){AC=null}}
+function beep(f,d=.15,ty='square',v=.08){if(!AC||mute)return;try{const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}}
+const fanfare=()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.25,'triangle',.1),i*130));
+// ===== MENUS =====
+function carSVG(c){return `<svg viewBox="0 0 90 40" width="110"><rect x="12" y="2" width="14" height="7" rx="2" fill="#111"/><rect x="12" y="31" width="14" height="7" rx="2" fill="#111"/><rect x="58" y="2" width="14" height="7" rx="2" fill="#111"/><rect x="58" y="31" width="14" height="7" rx="2" fill="#111"/><path d="M86 20 L66 10 L12 9 L6 12 L6 28 L12 31 L66 30Z" fill="${c}"/><rect x="2" y="8" width="5" height="24" fill="#222"/><circle cx="40" cy="20" r="6" fill="#fff"/></svg>`}
+function menu(){st='menu';ui(false);hide();show(`<h1><span>F1</span> SMAPA</h1><h2>MATHEMATICS RACING CHALLENGE</h2><p><i>"Think Fast, Calculate Smart, Race to Victory!"</i></p><div class="road"><i></i></div>
+<p><b>Aplikasi Turunan Fungsi Aljabar</b><br>Kelas XII – Matematika Tingkat Lanjut · SMA Negeri 4 Purwokerto</p>
+<p><input id="nm" maxlength="20" placeholder="Nama pembalap" value="${name.replace(/"/g,'')}"></p>
+<div class="row"><button onclick="toSel()">MULAI BALAPAN</button><button class="s" onclick="help()">PETUNJUK PERMAINAN</button><button class="s" onclick="goals()">TUJUAN PEMBELAJARAN</button><button class="s" onclick="board()">LEADERBOARD</button></div>
+<div class="row"><button class="s" onclick="tmute()">🔊 Suara: ${mute?'MATI':'HIDUP'}</button></div>`)}
+function help(){show(`<h2>PETUNJUK PERMAINAN</h2><ul><li><b>↑</b> gas · <b>↓</b> rem/mundur · <b>← →</b> belok · <b>Spasi</b> turbo · <b>P</b> pause (di HP gunakan tombol layar).</li><li>Tetap di aspal. Keluar lintasan memperlambat mobil dan mengurangi poin; pembatas luar memantulkan mobil.</li><li>Lewati 3 checkpoint dalam 1 putaran. Checkpoint kuning (?) adalah <b>misi matematika</b>: jawaban benar memberi turbo.</li><li>Tiap soal punya 3 kesempatan dengan petunjuk bertahap.</li><li>Selesaikan 3 level berurutan (±15 menit).</li></ul><button onclick="menu()">KEMBALI</button>`)}
+function goals(){show(`<h2>TUJUAN PEMBELAJARAN</h2><ul><li>Menentukan gradien garis singgung kurva dengan turunan pertama.</li><li>Menentukan interval fungsi naik dan turun.</li><li>Menentukan titik stasioner.</li><li>Menentukan nilai maksimum dan minimum fungsi.</li><li>Menerapkan turunan pada masalah optimasi.</li><li>Menginterpretasikan hasil perhitungan dalam konteks permainan.</li></ul><button onclick="menu()">KEMBALI</button>`)}
+function board(back='menu()'){const b=sget('f1s',[]).sort((a,c)=>c.pts-a.pts).slice(0,8);show(`<h2>LEADERBOARD LOKAL</h2><table><tr><th>#</th><th>Pembalap</th><th>Poin</th><th>Waktu</th><th>Salah</th><th>Status</th></tr>${b.map((r,i)=>`<tr><td>${i+1}</td><td>${r.name}</td><td>${r.pts}</td><td>${fmt(r.time)}</td><td>${r.err}</td><td>${r.win}</td></tr>`).join('')||'<tr><td colspan=6>Belum ada data</td></tr>'}</table><p><button onclick="${back}">KEMBALI</button></p>`)}
+function tmute(){mute=!mute;$('bS').textContent=mute?'🔇':'🔊';if(st==='menu')menu()}
+function toSel(){const n=$('nm');name=(n?n.value.trim():name)||'Pembalap';snd();selScreen()}
+function selScreen(){const un=sget('f1u',0);show(`<h2>PILIH MOBIL</h2><p style="font-size:13px">Semua mobil memiliki performa sama.</p><div class="row">${CARS.map((c,i)=>`<div class="card ${i==carI?'on':''}" onclick="carI=${i};selScreen()">${carSVG(c.c)}<br><b>${c.n}</b></div>`).join('')}</div>
+<h2>PILIH SIRKUIT</h2><div class="row">${LV.map((l,i)=>`<div class="card ${i==lvI?'on':''} ${i>un?'lock':''}" onclick="${i<=un?`lvI=${i};selScreen()`:''}"><b>LEVEL ${i+1}</b><br><small>${l.n}</small>${i>un?'<br>🔒':''}</div>`).join('')}</div>
+<div class="row"><button class="s" onclick="menu()">KEMBALI</button><button onclick="newRun()">START ▶</button></div>`)}
+// ===== TRACK =====
+function spl(p){const o=[],n=p.length;for(let i=0;i<n;i++){const a=p[(i+n-1)%n],b=p[i],c=p[(i+1)%n],d=p[(i+2)%n];for(let k=0;k<14;k++){const t=k/14,t2=t*t,t3=t2*t;o.push([0,1].map(j=>.5*(2*b[j]+(-a[j]+c[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t2+(-a[j]+3*b[j]-3*c[j]+d[j])*t3)))}}return o}
+function buildTrack(i){const L=LV[i];hw=L.hw;C=spl(L.p);N=C.length;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;C.forEach(p=>{x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])});const m=hw+160;ox=x0-m;oy=y0-m;tw=Math.ceil(x1-x0+2*m);th=Math.ceil(y1-y0+2*m);
+off=document.createElement('canvas');off.width=tw;off.height=th;const c=off.getContext('2d');c.fillStyle='#17301f';c.fillRect(0,0,tw,th);
+for(let k=0;k<300;k++){c.fillStyle='#1d3a26';c.fillRect(Math.random()*tw,Math.random()*th,6,6)}
+const path=()=>{c.beginPath();C.forEach((p,j)=>j?c.lineTo(p[0]-ox,p[1]-oy):c.moveTo(p[0]-ox,p[1]-oy));c.closePath()};c.lineJoin='round';
+path();c.strokeStyle='#e10600';c.lineWidth=hw*2+22;c.stroke();c.strokeStyle='#fff';c.setLineDash([26,26]);c.stroke();c.setLineDash([]);
+path();c.strokeStyle='#2d2f35';c.lineWidth=hw*2;c.stroke();path();c.strokeStyle='#ffffff40';c.lineWidth=3;c.setLineDash([30,40]);c.stroke();c.setLineDash([]);
+gates=[{i:Math.floor(N*.2),t:'c'},{i:Math.floor(N*.42),t:'m',ok:0},{i:Math.floor(N*.7),t:'c'}];
+const gate=(i,col,lbl)=>{const a=C[i],b=C[(i+1)%N],ang=Math.atan2(b[1]-a[1],b[0]-a[0]);c.save();c.translate(a[0]-ox,a[1]-oy);c.rotate(ang);c.fillStyle=col;c.fillRect(-6,-hw,12,hw*2);if(lbl){c.fillStyle='#000';c.font='bold 26px sans-serif';c.textAlign='center';c.fillText(lbl,0,8)}c.restore()};
+for(let y=-hw;y<hw;y+=16)for(let k=0;k<2;k++){c.save();c.translate(C[0][0]-ox,C[0][1]-oy);const b=C[1],ang=Math.atan2(b[1]-C[0][1],b[0]-C[0][0]);c.rotate(ang);c.fillStyle=((y/16+k)&1)?'#fff':'#000';c.fillRect(k*8-8,y,8,16);c.restore()}
+gates.forEach(g=>gate(g.i,g.t=='m'?'#ffd400':'#ffffffaa',g.t=='m'?'?':''));
+for(let k=0;k<6;k++){const a=C[0],b=C[1],ang=Math.atan2(b[1]-a[1],b[0]-a[0]);c.save();c.translate(a[0]-ox,a[1]-oy);c.rotate(ang);c.fillStyle=['#555','#777'][k&1];c.fillRect(60+k*60-200,-hw-80,50,40);c.fillStyle='#e10600';c.fillRect(60+k*60-200,-hw-44,50,5);c.restore()}
+c.save();c.translate(C[0][0]-ox,C[0][1]-oy);c.rotate(Math.atan2(C[1][1]-C[0][1],C[1][0]-C[0][0]));c.fillStyle='#fff';c.font='bold 20px sans-serif';c.fillText('SMAPA',-60,-hw-100);c.restore()}
+// ===== RUN CONTROL =====
+function newRun(){score=0;err=0;time=0;maxV=0;comp=[null,null,null];mOK=0;done=0;levelsDone=0;startLevel(lvI)}
+function startLevel(i){lvI=i;buildTrack(i);const a=C[0],b=C[1];car={x:a[0],y:a[1],a:Math.atan2(b[1]-a[1],b[0]-a[0]),v:0,d:0};idx=0;pidx=0;maxIdx=0;turbo=0;boost=0;assist=0;offT=0;wasOff=false;cpDone=0;lvOff=0;lvTime=0;K={};$('lv').textContent=i+1;$('cp').textContent='0/3';
+ui(true);hide();st='count';paused=false;let n=3;const step=()=>{if(st!=='count')return;if(n>0){show(`<div id="big">${n}...</div><p>${LV[i].n}</p>`);beep(440,.2);n--;setTimeout(step,800)}else{show('<div id="big" style="color:#2ecc71">GO!</div>');beep(880,.4);setTimeout(()=>{if(st==='count'){hide();st='race'}},500)}};step()}
+function pause(on){if(st==='race'&&on){st='pause';show(`<h2>⏸ PAUSE</h2><div class="row"><button onclick="pause(false)">LANJUT</button><button class="s" onclick="restartLv()">RESTART LEVEL</button><button class="s" onclick="menu()">MENU</button></div>`)}else if(st==='pause'&&!on){hide();st='race';last=performance.now()}}
+function restartLv(){startLevel(lvI)}
+// ===== PHYSICS =====
+function update(dt){time+=dt;lvTime+=dt;const up=K.ArrowUp,dn=K.ArrowDown;let mx=MAX;
+const tOn=K.Space&&turbo>0;if(tOn){turbo=Math.max(0,turbo-22*dt);mx=MAX*1.4}else if(boost>0)mx=MAX*1.3;if(boost>0)boost-=dt;if(assist>0)assist-=dt;
+if(up)car.v+=(tOn||boost>0?520:300)*dt;
+if(dn){car.v-=(car.v>0?(assist>0?1200:620):220)*dt}
+if(!up&&!dn)car.v-=Math.sign(car.v)*130*dt;
+// nearest centerline point
+let best=1e12,bi=idx;for(let k=-25;k<=25;k++){const i=(idx+k+N)%N,dx=C[i][0]-car.x,dy=C[i][1]-car.y,d=dx*dx+dy*dy;if(d<best){best=d;bi=i}}
+let dist=Math.sqrt(best);const isOff=dist>hw;
+if(isOff){mx*=.4;offT+=dt;if(!wasOff){err++;lvOff++;pen(5);toast('KEEP PUSHING! Kembali ke aspal','#ffb300')}}else offT=0;wasOff=isOff;
+if(car.v>mx)car.v=Math.max(mx,car.v-600*dt);if(car.v<-130)car.v=-130;
+const s=(K.ArrowRight?1:0)-(K.ArrowLeft?1:0);car.a+=s*2.6*Math.min(1,Math.abs(car.v)/170)*Math.sign(car.v)*dt;
+car.x+=Math.cos(car.a)*car.v*dt;car.y+=Math.sin(car.a)*car.v*dt;car.d+=Math.abs(car.v)*dt;
+// barrier
+const WL=hw+55,dx=car.x-C[bi][0],dy=car.y-C[bi][1],d2=Math.hypot(dx,dy);
+if(d2>WL){car.x=C[bi][0]+dx/d2*WL;car.y=C[bi][1]+dy/d2*WL;car.v*=-.2;beep(120,.1,'sawtooth',.1)}
+if(offT>4){car.x=C[bi][0];car.y=C[bi][1];const n=C[(bi+3)%N];car.a=Math.atan2(n[1]-C[bi][1],n[0]-C[bi][0]);car.v=0;offT=0;toast('Reset ke posisi aman','#fff')}
+pidx=idx;idx=bi;if(idx>maxIdx&&idx-maxIdx<60)maxIdx=idx;maxV=Math.max(maxV,car.v*.55);
+// gates
+gates.forEach(g=>{if(!g.ok&&idx>=g.i&&idx<g.i+25&&pidx<g.i+25){g.ok=1;if(g.t=='c'){cpDone++;score+=0;toast('CHECKPOINT!','#fff');beep(660,.2)}else{cpDone++;beep(660,.2);openMath(lvI)}$('cp').textContent=cpDone+'/3'}});
+// finish line
+if(pidx>N*.9&&idx<N*.1){if(cpDone>=3)levelEnd();else if(!car.warn){car.warn=1;pen(15);toast('CHECKPOINT TERLEWAT! -15','#ff5252');gates.forEach(g=>g.ok=g.ok);setTimeout(()=>car.warn=0,3000)}}
+if(gn&&AC){gn.gain.value=mute||st!=='race'?0:.02+.05*Math.abs(car.v)/MAX;eng.frequency.value=55+Math.abs(car.v)*.4+(tOn?40:0)}
+}
+// ===== MATH =====
+function openMath(i){st='math';K={};if(gn)gn.gain.value=0;att=0;mSt={tan:0,x:10};drawM(i)}
+function drawM(i,fb=''){const m=MS[i];show(`<h2>${m.t}</h2><div class="q">${m.q}</div><canvas id="gc" width="400" height="200" style="max-width:100%;border-radius:8px"></canvas>
+${i==0?'<div><button class="s" onclick="mSt.tan=!mSt.tan;gr(0)">Tampilkan/sembunyikan garis singgung di x = 3</button></div>':''}${i==2?'<div>x = <input type="range" min="1" max="19" value="'+mSt.x+'" oninput="mSt.x=+this.value;gr(2);$(\'sv\').textContent=\'lebar \'+mSt.x+\' m, panjang \'+(20-mSt.x)+\' m, luas \'+mSt.x*(20-mSt.x)+\' m²\'"> <small id="sv">lebar ${mSt.x} m, panjang ${20-mSt.x} m, luas ${mSt.x*(20-mSt.x)} m²</small></div>':''}
+<div class="q">${m.in.map((q,k)=>`<label>${q.l} ${q.t=='n'?`<input id="a${k}" type="text" inputmode="decimal" size="8">`:`<select id="a${k}">${q.o.map((o,j)=>`<option value="${j}">${o}</option>`).join('')}</select>`}</label>`).join('')}</div>${fb}
+<button onclick="chk(${i})">PERIKSA JAWABAN</button> <small>Percobaan ${att+1}/3</small>`);gr(i)}
+function gr(i){const m=MS[i],c=$('gc');if(c)graph(c,m.f,m.r[0],m.r[1],m.r[2],m.r[3],mSt,m.ex)}
+function graph(cn,f,x0,x1,y0,y1,s,ex){const c=cn.getContext('2d'),W=cn.width,H=cn.height,X=x=>(x-x0)/(x1-x0)*W,Y=y=>H-(y-y0)/(y1-y0)*H;c.fillStyle='#10131a';c.fillRect(0,0,W,H);c.strokeStyle='#555';c.lineWidth=1;c.beginPath();if(y0<0)(c.moveTo(0,Y(0)),c.lineTo(W,Y(0)));if(x0<0)(c.moveTo(X(0),0),c.lineTo(X(0),H));c.stroke();c.strokeStyle='#ff3b3b';c.lineWidth=2.5;c.beginPath();for(let k=0;k<=120;k++){const x=x0+(x1-x0)*k/120,y=f(x);k?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y))}c.stroke();ex(c,X,Y,s)}
+function chk(i){const m=MS[i];let ok=true;m.in.forEach((q,k)=>{const v=$('a'+k).value;if(q.t=='n'){const n=parseFloat(String(v).replace(',','.'));if(!(Math.abs(n-q.a)<.01))ok=false}else if(+v!==q.a)ok=false});att++;
+if(ok){const pts=100;score+=pts;mOK++;comp[i]=[100,60,30][att-1];turbo=Math.min(100,turbo+m.turbo);boost=m.boost;if(m.assist)assist=m.assist;fanfare();
+show(`<h2 style="color:#2ecc71">${m.ok}</h2><p>+100 poin · TURBO ACTIVATED! ${i==1?'Interval naik → boost kecepatan; interval turun → brake assist aktif.':''}</p><div class="ex"><b>Pembahasan:</b><br>${m.e}</div><button onclick="resumeRace()">LANJUT BALAPAN ▶</button>`)}
+else{err++;pen(10);beep(150,.3,'sawtooth');
+if(att>=3){comp[i]=0;show(`<h2 style="color:#ff5252">CHECK YOUR CALCULATION!</h2><p>Kesempatan habis (-10 poin). Pelajari penyelesaian lengkap:</p><div class="ex">${m.e}</div><button onclick="resumeRace()">LANJUT BALAPAN ▶</button>`)}
+else drawM(i,`<div class="hn"><b>CHECK YOUR CALCULATION! (-10)</b><br>${m.h[att-1]}</div>`)}
+$('pt')&&0}
+function resumeRace(){hide();st='race';last=performance.now()}
+// ===== LEVEL END / FINISH =====
+function levelEnd(){st='lvend';K={};let b=100,txt='+100 poin level';if(lvOff===0){b+=50;txt+=' · +50 bonus tanpa keluar lintasan'}score+=b;levelsDone++;done=levelsDone;fanfare();if(sget('f1u',0)<lvI+1)sset('f1u',Math.min(2,lvI+1));
+if(lvI<2)show(`<h2>FINISH LINE! Level ${lvI+1} selesai</h2><p>${txt}</p><p>Waktu level: ${fmt(lvTime)} · Skor: ${score}</p><button onclick="startLevel(${lvI+1})">LEVEL ${lvI+2} ▶</button>`);else{score+=100;finish()}}
+const TT=p=>p>=90?'MATHEMATICS RACING CHAMPION':p>=80?'MASTER DRIVER':p>=70?'PRO RACER':p>=60?'ROOKIE RACER':'KEEP PRACTICING';
+function finish(){st='end';ui(false);const pc=Math.round(comp.reduce((a,c)=>a+(c||0),0)/3);const win=pc>=60?'Menang':'Selesai';
+const b=sget('f1s',[]);b.push({name,pts:score,time,err,win});sset('f1s',b.slice(-50));fanfare();
+show(`<h1>🏁 <span>FINISH</span></h1><div class="road"><i></i></div><h2>${TT(pc)}</h2><p>Penguasaan materi: <b>${pc}%</b></p>
+<table><tr><td>Pembalap</td><td>${name}</td></tr><tr><td>Mobil</td><td>${CARS[carI].n}</td></tr><tr><td>Waktu total</td><td>${fmt(time)}</td></tr><tr><td>Total skor</td><td>${score}</td></tr><tr><td>Misi benar</td><td>${mOK}/3</td></tr><tr><td>Jumlah kesalahan</td><td>${err}</td></tr><tr><td>Level selesai</td><td>${levelsDone}/3</td></tr><tr><td>Kecepatan maks</td><td>${Math.round(maxV)} km/jam</td></tr><tr><td>Status</td><td>${win}</td></tr></table>
+<h2>Evaluasi Kompetensi</h2>${MS.map((m,i)=>`<p style="text-align:left;margin:2px 0">${m.skill}: ${comp[i]||0}%</p><div class="bar" style="width:100%"><i style="width:${comp[i]||0}%"></i></div>`).join('')}
+<div class="row"><button onclick="newRun2()">MAIN LAGI</button><button class="s" onclick="review()">LIHAT PEMBAHASAN</button><button class="s" onclick="menu()">KEMBALI KE MENU</button></div>`)}
+function newRun2(){lvI=0;newRun()}
+function review(){show(`<h2>PEMBAHASAN</h2>${MS.map(m=>`<div class="q"><b>${m.t}</b><br>${m.q}<div class="ex">${m.e}</div></div>`).join('')}<button onclick="finish2()">KEMBALI</button>`)}
+function finish2(){st='end';finish_view()}
+function finish_view(){const b=sget('f1s',[]);b.pop();sset('f1s',b);finish()}
+// ===== RENDER =====
+function resize(){cv.width=innerWidth*devicePixelRatio;cv.height=innerHeight*devicePixelRatio}
+addEventListener('resize',resize);resize();
+function drawCar(c,x,y,a,col,sc=1){c.save();c.translate(x,y);c.rotate(a);c.scale(sc,sc);c.fillStyle='#000';c.globalAlpha=.3;c.fillRect(-15,-9,34,20);c.globalAlpha=1;
+c.fillStyle='#111';[[-11,-12],[9,-12],[-11,7],[9,7]].forEach(w=>c.fillRect(w[0],w[1],10,5));c.fillStyle='#555';const o=(car?car.d*.3:0)%6;[[-11,-12],[9,-12],[-11,7],[9,7]].forEach(w=>c.fillRect(w[0]+o,w[1],2,5));
+c.fillStyle=col;c.beginPath();c.moveTo(20,0);c.lineTo(8,-6);c.lineTo(-14,-8);c.lineTo(-16,8);c.lineTo(8,6);c.closePath();c.fill();c.fillStyle='#222';c.fillRect(-18,-10,5,20);c.fillStyle='#fff';c.beginPath();c.arc(-1,0,4,0,7);c.fill();c.restore()}
+function draw(){const W=cv.width,H=cv.height,c=cx;c.setTransform(1,0,0,1,0,0);c.fillStyle='#0a0a0c';c.fillRect(0,0,W,H);if(!car||!off||st==='menu'||st==='end')return;
+const z=Math.min(1.1,Math.max(.55,innerHeight/720))*devicePixelRatio*(1-Math.min(.12,Math.abs(car.v)/MAX*.12));c.setTransform(z,0,0,z,W/2-car.x*z,H/2-car.y*z);c.drawImage(off,ox,oy);drawCar(c,car.x,car.y,car.a,CARS[carI].c);
+if(car.v>MAX*.85||boost>0){c.setTransform(1,0,0,1,0,0);c.strokeStyle='#ffffff55';c.lineWidth=2;for(let k=0;k<14;k++){const x=Math.random()*W,y=Math.random()*H;c.beginPath();c.moveTo(x,y);c.lineTo(x-Math.cos(car.a)*60,y-Math.sin(car.a)*60);c.stroke()}}
+// hud
+$('sp').textContent=Math.round(Math.abs(car.v)*.55);$('tm').textContent=fmt(time);$('pt').textContent=score;const pr=Math.min(100,Math.round(maxIdx/N*100));$('pg').style.width=pr+'%';$('pp').textContent=pr+'%';$('tb').style.width=turbo+'%';
+mm.clearRect(0,0,110,110);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;C.forEach(p=>{x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])});const s=96/Math.max(x1-x0,y1-y0),mp=p=>[7+(p[0]-x0)*s,7+(p[1]-y0)*s];mm.strokeStyle='#aaa';mm.lineWidth=3;mm.beginPath();C.forEach((p,j)=>{const q=mp(p);j?mm.lineTo(q[0],q[1]):mm.moveTo(q[0],q[1])});mm.closePath();mm.stroke();const q=mp([car.x,car.y]);mm.fillStyle=CARS[carI].c;mm.beginPath();mm.arc(q[0],q[1],4,0,7);mm.fill()}
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000||0);last=t;try{if(st==='race')update(dt);draw()}catch(e){console.error(e)}}
+requestAnimationFrame(loop);
+// ===== INPUT =====
+addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)&&(st==='race'||st==='pause'))e.preventDefault();if(e.code==='KeyP'&&!e.repeat){pause(st==='race')}K[e.code]=true});
+addEventListener('keyup',e=>K[e.code]=false);addEventListener('blur',()=>{K={};pause(true)});
+document.querySelectorAll('#tc button').forEach(b=>{const k=b.dataset.k,on=e=>{e.preventDefault();K[k]=true},offf=e=>{K[k]=false};b.addEventListener('pointerdown',on);['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,offf))});
+$('bP').onclick=()=>pause(st==='race');$('bR').onclick=()=>{if(st==='race'||st==='pause')restartLv()};$('bS').onclick=tmute;
+ov.addEventListener('keydown',e=>e.stopPropagation(),true);
+menu();
+</script></body></html>
